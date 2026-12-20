@@ -8,41 +8,34 @@
 #include "darkgram/darkgram_session_watch.h"
 #include "darkgram/darkgram_account_tools.h"
 
-#include "apiwrap.h"
-#include "ayu_settings.h"
+#include "ayu/data/entities.h"
+#include "ayu/ayu_settings.h"
 #include "base/timer.h"
 #include "base/unixtime.h"
 #include "core/application.h"
 #include "data/data_user.h"
-#include "data/entities.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
+#include "apiwrap.h"
 
 namespace AyuWorker {
+namespace {
 
-void runOnce();
+constexpr auto kInterval = crl::time(3000);
 
 std::unordered_map<ID, bool> state;
 
-base::Timer &workerTimer() {
-	static base::Timer timer([] {
-		runOnce();
+void RunOnce();
+
+base::Timer &WorkerTimer() {
+	static auto timer = base::Timer([] {
+		RunOnce();
 	});
 	return timer;
 }
 
-void markAsOnline(not_null<Main::Session*> session) {
-	// DarkGram: the first point at which the session is live and authorised. The
-	// check guards itself against repeats, so calling it from here is enough.
-	DarkGram::SessionWatch::Check(session);
-	DarkGram::AccountTools::ApplyGhostSchedule(session);
-	state[session->userId().bare] = true;
-	workerTimer().cancel();
-	workerTimer().callEach(3000);
-}
-
-void lateInit() {
+void LateInit() {
 	for (const auto &[index, account] : Core::App().domain().accounts()) {
 		if (const auto session = account->maybeSession()) {
 			const auto id = session->userId().bare;
@@ -51,13 +44,15 @@ void lateInit() {
 	}
 }
 
-void runOnce() {
-	if (!Core::IsAppLaunched() || !Core::App().domain().started() || Core::Quitting()) {
+void RunOnce() {
+	if (!Core::IsAppLaunched()
+		|| !Core::App().domain().started()
+		|| Core::Quitting()) {
 		return;
 	}
 
 	if (state.empty()) {
-		lateInit();
+		LateInit();
 	}
 
 	const auto t = base::unixtime::now();
@@ -88,8 +83,18 @@ void runOnce() {
 	}
 }
 
-void initialize() {
-	workerTimer().callEach(3000);
+} // namespace
+
+void markAsOnline(not_null<Main::Session*> session) {
+	DarkGram::SessionWatch::Check(session);
+	DarkGram::AccountTools::ApplyGhostSchedule(session);
+	state[session->userId().bare] = true;
+	WorkerTimer().cancel();
+	WorkerTimer().callEach(kInterval);
 }
 
+void initialize() {
+	WorkerTimer().callEach(kInterval);
 }
+
+} // namespace AyuWorker
