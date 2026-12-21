@@ -1980,6 +1980,10 @@ version: 4
     git checkout FETCH_HEAD
 """)
 
+# The pinned wallet uses the withdrawn serde 1.0.229. Keep the workspace
+# manifest and the locked bindgen build on the same patch release.
+walletSerdePatch = os.path.join(scriptPath, 'wallet-serde.diff')
+modifiedEnv['WALLET_SERDE_PATCH'] = walletSerdePatch
 stage('wallet-engine', """
 version: 4
 depends:patches/wallet-engine.patch
@@ -1994,6 +1998,9 @@ win_mac:
     git fetch --depth=1 origin """ + walletEngineRevision + """
     git checkout FETCH_HEAD
     git apply ../patches/wallet-engine.patch
+win:
+version: """ + computeFileHash(walletSerdePatch) + """
+    git apply "%WALLET_SERDE_PATCH%"
 """)
 
 tinyasrRevision = 'e034289132667fa8e87dd8d474a4dc59d447b2dc'
@@ -2054,6 +2061,7 @@ stage('tdesktop_rust', """
 version: 3.""" + tlottieRevision + '.' + walletEngineRevision + '.' + tinyasrRevision + '.' + tinylidRevision + '.' + tmathRevision + '.' + tmarkdownRevision + """
 depends:patches/wallet-engine.patch
 win:
+version: """ + computeFileHash(walletSerdePatch) + """
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"
     SET "CARGO_HOME=%THIRDPARTY_DIR%\\rust\\cargo"
     SET RUSTUP_TOOLCHAIN=""" + rustToolchain + """
