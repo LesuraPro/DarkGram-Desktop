@@ -131,7 +131,7 @@ jobs:
 
       - name: Libraries.
         run: |
-          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent qt6
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
 
       # Saved here rather than by actions/cache's own post step, which skips saving when the
       # job fails -- and a failure after this point still leaves an hour and a half of built
@@ -190,7 +190,6 @@ jobs:
 
           call configure.bat ^
           x64 ^
-          qt6 ^
           %BUILD_API% ^
           -D CMAKE_CONFIGURATION_TYPES=Debug ^
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
