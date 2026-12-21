@@ -215,17 +215,20 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
 
-          rem Limit both concurrent projects and the /MP workers within a project.
+          rem The two long-lived /MP workers ran out of heap together near the
+          rem end of Telegram.vcxproj. Release the compiler heap after each file.
           cmake --build ..\out --config Debug --target Telegram --parallel 1 -- ^
-            /p:CL_MPCount=2 /p:UseStructuredOutput=false /p:LinkIncremental=false ^
+            /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true ^
+            /p:CL_MPCount=1 /p:MultiProcMaxCount=1 ^
+            /p:UseStructuredOutput=false /p:LinkIncremental=false ^
             "/p:ForceImportAfterCppTargets=%TBUILD%\%REPO_NAME%\.github\windows-ci.targets"
 
       - name: Check remaining build space.
         if: always()
         shell: pwsh
         run: |
-          Get-PSDrive C | Select-Object Used,Free
-          Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,FreeVirtualMemory
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          Get-CimInstance Win32_OperatingSystem | Format-List FreePhysicalMemory,FreeVirtualMemory
 
       - name: Collect artifact.
         run: |
