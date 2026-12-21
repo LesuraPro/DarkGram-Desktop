@@ -216,15 +216,25 @@ jobs:
           if errorlevel 1 exit /b 1
 
           rem Limit both concurrent projects and the /MP workers within a project.
-          cmake --build ..\out --config Debug --parallel 1 -- /p:CL_MPCount=2
+          cmake --build ..\out --config Debug --target Telegram --parallel 1 -- ^
+            /p:CL_MPCount=2 /p:UseStructuredOutput=false /p:LinkIncremental=false ^
+            "/p:ForceImportAfterCppTargets=%TBUILD%\%REPO_NAME%\.github\windows-ci.targets"
+
+      - name: Check remaining build space.
+        if: always()
+        shell: pwsh
+        run: |
+          Get-PSDrive C | Select-Object Used,Free
+          Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,FreeVirtualMemory
 
       - name: Collect artifact.
         run: |
           set OUT=%TBUILD%\%REPO_NAME%\out\Debug
-          mkdir artifact
+          mkdir artifact\modules\x64
           rem The binary is named after the app, not the target: AppFile in
           rem core/version.h decides it, so after the rename it is DarkGram.exe.
-          move %OUT%\DarkGram.exe artifact\
+          copy "%OUT%\DarkGram.exe" artifact\ || exit /b 1
+          copy "%OUT%\modules\x64\TelegramWidgetHelper.exe" artifact\modules\x64\ || exit /b 1
 
       - uses: actions/upload-artifact@v4
         name: Upload artifact.

@@ -1,0 +1,21 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Apply after the generated VC projects. Keep Debug's CRT and Qt ABI,
+       but avoid storing compiler and linker databases on the hosted runner. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
+    <ClCompile>
+      <DebugInformationFormat>None</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Only the main executable has thousands of objects live until link.
+       /O1 is incompatible with the normal Debug /RTC1 checks. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug' and '$(MSBuildProjectName)' == 'Telegram'">
+    <ClCompile>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <Optimization>MinSpace</Optimization>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>
