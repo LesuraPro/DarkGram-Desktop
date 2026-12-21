@@ -186,6 +186,19 @@ jobs:
           bash "$TBUILD/$REPO_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*'
           test -s "$LibrariesPath/tdesktop_rust/out/src/wallet_engine/wallet_engine.cpp"
 
+      - name: Reserve space for MSVC objects.
+        shell: pwsh
+        run: |
+          Get-PSDrive C | Select-Object Used,Free
+          # TBuild is linked to the runner's system drive. Compress the installed
+          # archives after caching, then let new object files inherit compression.
+          $out = Join-Path $env:TBUILD "$env:REPO_NAME\out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          compact.exe /C /I /Q "/S:$env:LibrariesPath" '*.lib' '*.a' | Select-Object -Last 4
+          compact.exe /C /Q $out
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot enable compression on out' }
+          Get-PSDrive C | Select-Object Used,Free
+
       - name: DarkGram build.
         run: |
           cd %TBUILD%\%REPO_NAME%\Telegram
@@ -202,7 +215,8 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
 
-          cmake --build ..\out --config Debug --parallel 3
+          rem Limit both concurrent projects and the /MP workers within a project.
+          cmake --build ..\out --config Debug --parallel 1 -- /p:CL_MPCount=2
 
       - name: Collect artifact.
         run: |
